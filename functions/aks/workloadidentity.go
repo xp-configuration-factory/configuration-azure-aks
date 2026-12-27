@@ -14,10 +14,19 @@ import (
 type workloadIdentity struct{ noValidate }
 
 func (workloadIdentity) Build(in *input) (built, error) {
-	// Without the URL the data stays an empty map.
-	data := map[string]any{}
+	configMap := map[string]any{
+		"apiVersion": "v1",
+		"kind":       "ConfigMap",
+		"metadata": map[string]any{
+			"name":      in.id + "-workloadidentity-settings",
+			"namespace": "default", // of the new cluster
+		},
+	}
+	// Without the URL the key data is left out, not empty: provider-kubernetes
+	// can't observe a ConfigMap that it applied with empty data, so it would
+	// never write the URL either.
 	if url, _ := in.oidcIssuerURL(); url != "" {
-		data["oidc_url"] = url
+		configMap["data"] = map[string]any{"oidc_url": url}
 	}
 	resources, err := toComposedResources(map[resource.Name]any{
 		keyWorkloadIdentitySettings: &kubernetesv1alpha1.Object{
@@ -30,18 +39,8 @@ func (workloadIdentity) Build(in *input) (built, error) {
 					Kind: ptr.To("ProviderConfig"),
 					Name: ptr.To(in.clusterProviderConfigName()),
 				},
-				ForProvider: &kubernetesv1alpha1.ObjectSpecForProvider{
-					Manifest: &map[string]any{
-						"apiVersion": "v1",
-						"kind":       "ConfigMap",
-						"metadata": map[string]any{
-							"name":      in.id + "-workloadidentity-settings",
-							"namespace": "default", // of the new cluster
-						},
-						"data": data,
-					},
-				},
-				Watch: ptr.To(false),
+				ForProvider: &kubernetesv1alpha1.ObjectSpecForProvider{Manifest: &configMap},
+				Watch:       ptr.To(false),
 			},
 		},
 	})

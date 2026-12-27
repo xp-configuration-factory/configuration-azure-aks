@@ -281,7 +281,7 @@ func issuerURLTests() []metav1alpha1.CompositionTest {
 			"status":   map[string]any{"atProvider": atProvider},
 		})}
 	}
-	// The Object is the same with and without the URL; only the ConfigMap's data differs.
+	// The Object is the same with and without the URL; only the ConfigMap's key data differs.
 	settings := func(data map[string]any) map[string]any {
 		manifest := with(map[string]any{
 			"apiVersion": "v1",
@@ -294,19 +294,22 @@ func issuerURLTests() []metav1alpha1.CompositionTest {
 			ForProvider:        &kubernetesv1alpha1.ObjectSpecForProvider{Manifest: &manifest},
 		})
 	}
-	// Not "== null", which a key with the value null would pass as well.
-	noIssuerURL := map[string]any{"(contains(keys(data || `{}`), 'oidc_url'))": false}
+	// The provider can't observe a ConfigMap that it applied with empty data. Not "data == null", which a key with the
+	// value null would pass as well.
+	noData := map[string]any{"(contains(keys(@), 'data'))": false}
 
 	return []metav1alpha1.CompositionTest{
 		inlineTest("test-issuer-url-observed", xr, observedCluster(map[string]any{"oidcIssuerUrl": issuerURL}),
 			settings(map[string]any{"data": map[string]any{"oidc_url": issuerURL}})),
 
 		// The Object doesn't wait for the cluster.
-		inlineTest("test-issuer-url-no-cluster", xr, nil, settings(noIssuerURL)),
+		inlineTest("test-issuer-url-no-cluster", xr, nil, settings(noData)),
 
 		// The cluster exists, but doesn't report its issuer URL yet.
 		inlineTest("test-issuer-url-not-reported", xr, observedCluster(map[string]any{"fqdn": "network-8.hcp.westus.azmk8s.io"}),
-			settings(noIssuerURL)),
+			settings(noData)),
+
+		inlineTest("test-issuer-url-empty", xr, observedCluster(map[string]any{"oidcIssuerUrl": ""}), settings(noData)),
 	}
 }
 

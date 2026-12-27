@@ -89,7 +89,8 @@ func objects(desired *fnv1.State) map[string]any {
 	return out
 }
 
-// wantResources are the composed resources of the AKS payments with the id shop.
+// wantResources are the composed resources of the AKS payments with the id shop. With nil configMapData the ConfigMap
+// has no key data.
 func wantResources(policies []any, providerConfig, location, version string, nodePool, configMapData map[string]any) map[string]any {
 	pool := map[string]any{
 		"name":            "default",
@@ -100,6 +101,14 @@ func wantResources(policies []any, providerConfig, location, version string, nod
 		}},
 	}
 	maps.Copy(pool, nodePool)
+	configMap := map[string]any{
+		"apiVersion": "v1",
+		"kind":       "ConfigMap",
+		"metadata":   map[string]any{"name": "shop-workloadidentity-settings", "namespace": "default"},
+	}
+	if configMapData != nil {
+		configMap["data"] = configMapData
+	}
 	providerConfigTo := func(apiVersion string) map[string]any {
 		return map[string]any{
 			"apiVersion": apiVersion,
@@ -141,12 +150,7 @@ func wantResources(policies []any, providerConfig, location, version string, nod
 				"managementPolicies": []any{"Create", "Observe", "Update", "LateInitialize"},
 				"providerConfigRef":  map[string]any{"kind": "ProviderConfig", "name": "shop"},
 				"watch":              false,
-				"forProvider": map[string]any{"manifest": map[string]any{
-					"apiVersion": "v1",
-					"kind":       "ConfigMap",
-					"metadata":   map[string]any{"name": "shop-workloadidentity-settings", "namespace": "default"},
-					"data":       configMapData,
-				}},
+				"forProvider":        map[string]any{"manifest": configMap},
 			},
 		},
 		"providerConfigHelm":       providerConfigTo("helm.m.crossplane.io/v1beta1"),
@@ -167,7 +171,7 @@ func TestComposedResources(t *testing.T) {
 		want       map[string]any
 	}{
 		"Defaults": {
-			want: wantResources(all, "default", "westus", "1.34", defaultPool, map[string]any{}),
+			want: wantResources(all, "default", "westus", "1.34", defaultPool, nil),
 		},
 		"EveryParameter": {
 			parameters: map[string]any{
@@ -175,14 +179,14 @@ func TestComposedResources(t *testing.T) {
 				"nodes": map[string]any{"count": 3, "instanceType": "Standard_D4s_v5", "availabilityZones": []any{"2", "3"}},
 			},
 			want: wantResources([]any{"Observe", "Create"}, "other", "northeurope", "1.33",
-				map[string]any{"nodeCount": 3.0, "vmSize": "Standard_D4s_v5", "zones": []any{"2", "3"}}, map[string]any{}),
+				map[string]any{"nodeCount": 3.0, "vmSize": "Standard_D4s_v5", "zones": []any{"2", "3"}}, nil),
 		},
 		"EmptyValues": {
 			parameters: map[string]any{
 				"region": "", "managementPolicies": []any{}, "providerConfigName": "",
 				"nodes": map[string]any{"count": 0, "instanceType": "", "availabilityZones": []any{}},
 			},
-			want: wantResources(all, "default", "", "1.34", map[string]any{"nodeCount": 0.0, "vmSize": ""}, map[string]any{}),
+			want: wantResources(all, "default", "", "1.34", map[string]any{"nodeCount": 0.0, "vmSize": ""}, nil),
 		},
 		"IssuerURLReported": {
 			observed: map[string]any{"oidcIssuerUrl": url},
@@ -190,11 +194,11 @@ func TestComposedResources(t *testing.T) {
 		},
 		"IssuerURLNotReported": {
 			observed: map[string]any{"fqdn": "shop.hcp.westus.azmk8s.io"},
-			want:     wantResources(all, "default", "westus", "1.34", defaultPool, map[string]any{}),
+			want:     wantResources(all, "default", "westus", "1.34", defaultPool, nil),
 		},
 		"IssuerURLEmpty": {
 			observed: map[string]any{"oidcIssuerUrl": ""},
-			want:     wantResources(all, "default", "westus", "1.34", defaultPool, map[string]any{}),
+			want:     wantResources(all, "default", "westus", "1.34", defaultPool, nil),
 		},
 	}
 	for name, tc := range cases {
