@@ -32,6 +32,9 @@ _defaultSpec = DefaultSpec {
     forProvider = {}
 }
 
+# Absent until the cluster is created and reports it.
+_oidcIssuerUrl = ocds?.kubernetesCluster?.Resource?.status?.atProvider?.oidcIssuerUrl
+
 _items = [
     aks.AKS {
         **dxr
@@ -42,7 +45,7 @@ _items = [
         }
         status = {
             aks = {
-                oidcUrl = ocds?.kubernetesCluster?.Resource?.status?.atProvider?.oidcIssuerUrl
+                oidcUrl = _oidcIssuerUrl
                 clusterName = ocds?.kubernetesCluster?.Resource?.metadata?.name
                 # SystemAssigned managed-identity principalId (single object on the MR, absent until reconciled)
                 identityPrincipalId = ocds?.kubernetesCluster?.Resource?.status?.atProvider?.identity?.principalId
@@ -107,7 +110,8 @@ _items = [
                         namespace = "default"
                     }
                     data = {
-                        oidc_url = dxr?.status?.aks?.oidcUrl
+                        if _oidcIssuerUrl:
+                            oidc_url = _oidcIssuerUrl
                     }
                 }
             }

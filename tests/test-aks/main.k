@@ -69,6 +69,35 @@ _observedReady = lambda name: str -> {str:any} {
     }
 }
 
+# The workloads in the cluster read the issuer URL from this ConfigMap.
+_settingsXR = _aks("cluster-b", "team-b", {
+    id = "network-8"
+    region = "westus"
+    nodes = {count = 1, instanceType = "Standard_B2s"}
+})
+
+_settingsCluster = _cluster | {
+    metadata: {name = "network-8-aks", namespace = "team-b"}
+}
+
+# The Object is the same with and without the URL; only the ConfigMap's data differs.
+_settingsObject = lambda manifest: {str:any} -> {str:any} {
+    _workloadIdentitySettings | {
+        spec = {
+            managementPolicies = ["Create", "Observe", "Update", "LateInitialize"]
+            providerConfigRef = {kind = "ProviderConfig", name = "network-8"}
+            forProvider.manifest = {
+                apiVersion = "v1"
+                kind = "ConfigMap"
+                metadata = {name = "network-8-workloadidentity-settings", namespace = "default"}
+            } | manifest
+        }
+    }
+}
+
+# Not "== null", which a key with the value null would pass as well.
+_noIssuerUrl = {"(contains(keys(data || `{}`), 'oidc_url'))" = False}
+
 _items = [
     metav1alpha1.CompositionTest{
         metadata.name: "test-happy-path"
@@ -510,6 +539,44 @@ _items = [
                     status = {"(conditions[?type == 'Ready'] | [0].status)" = "True"}
                 }
             ]
+        }
+    }
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-issuer-url-observed"
+        spec = {
+            **_baseSpec
+            xr: _settingsXR
+            observedResources: [
+                _settingsCluster | {
+                    status.atProvider.oidcIssuerUrl = "https://westus.oic.prod-aks.azure.com/network-8/"
+                }
+            ]
+            assertResources: [
+                _settingsObject({
+                    data = {oidc_url = "https://westus.oic.prod-aks.azure.com/network-8/"}
+                })
+            ]
+        }
+    }
+    # The Object doesn't wait for the cluster.
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-issuer-url-no-cluster"
+        spec = {
+            **_baseSpec
+            xr: _settingsXR
+            assertResources: [_settingsObject(_noIssuerUrl)]
+        }
+    }
+    # The cluster exists, but doesn't report its issuer URL yet.
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-issuer-url-not-reported"
+        spec = {
+            **_baseSpec
+            xr: _settingsXR
+            observedResources: [
+                _settingsCluster | {status.atProvider.fqdn = "network-8.hcp.westus.azmk8s.io"}
+            ]
+            assertResources: [_settingsObject(_noIssuerUrl)]
         }
     }
 ]
