@@ -19,18 +19,6 @@ spec:
           spec:
             type: object
             properties:
-              crossplane:
-                type: object
-                description: Crossplane-specific configuration
-                properties:
-                  compositionSelector:
-                    type: object
-                    description: Selector for choosing a Composition
-                    properties:
-                      matchLabels:
-                        type: object
-                        additionalProperties:
-                          type: string
               parameters:
                 type: object
                 description: AKS configuration parameters.
