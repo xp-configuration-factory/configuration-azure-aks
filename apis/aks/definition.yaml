@@ -12,6 +12,27 @@ spec:
   - name: v1alpha1
     served: true
     referenceable: true
+    additionalPrinterColumns:
+    - name: ID
+      type: string
+      description: ID of the cluster, from which its name in Azure is derived
+      jsonPath: .spec.parameters.id
+    - name: REGION
+      type: string
+      description: Azure region of the cluster
+      jsonPath: .spec.parameters.region
+    - name: VERSION
+      type: string
+      description: Desired Kubernetes version of the cluster
+      jsonPath: .spec.parameters.version
+    - name: NODES
+      type: integer
+      description: Desired number of nodes
+      jsonPath: .spec.parameters.nodes.count
+    - name: CLUSTER
+      type: string
+      description: Name of the AKS cluster in Azure, empty until the cluster is observed
+      jsonPath: .status.aks.clusterName
     schema:
       openAPIV3Schema:
         type: object
