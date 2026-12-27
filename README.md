@@ -12,9 +12,11 @@ The core components of a custom API in [Upbound Project](https://docs.upbound.io
 
 In this specific configuration, the API contains:
 
-- **an [Azure AKS](/apis/xaks/definition.yaml) custom resource type.**
-- **Composition:** Configured in [/apis/xaks/composition.yaml](/apis/xaks/composition.yaml)
-- **Embedded Function:** The Composition logic is encapsulated within [embedded function](/functions/xaks/main.k)
+- **an [Azure AKS](/apis/aks/definition.yaml) custom resource type.**
+- **Composition:** Configured in [/apis/aks/composition.yaml](/apis/aks/composition.yaml)
+- **Embedded Function:** The Composition logic is encapsulated within an [embedded Go function](/functions/aks/)
+
+An `AKS` needs a `Network` of [configuration-azure-network](https://github.com/upbound/configuration-azure-network) with the same `spec.parameters.id` in the same namespace, such as [the example's](/examples/aks/network.yaml): the cluster goes into its resource group and subnet. The cluster's kubeconfig is written to the Secret `<name of the AKS>-akscluster`, key `kubeconfig`, in the namespace of the `AKS`. A Helm and a Kubernetes `ProviderConfig` in that namespace, both named after the `id`, read it, so that other compositions can deploy into the cluster.
 
 ## Deployment
 
@@ -26,9 +28,9 @@ In this specific configuration, the API contains:
 
 The configuration can be tested using:
 
-- `up composition render --xrd=apis/xaks/definition.yaml apis/xaks/composition.yaml examples/xaks/xaks.yaml` to render the composition
-- `up test run tests/*` to run composition tests in `tests/test-xaks/`
-- `up test run tests/* --e2e` to run end-to-end tests in `tests/e2etest-xaks/`
+- `up composition render --xrd=apis/aks/definition.yaml apis/aks/composition.yaml examples/aks/aks.yaml` to render the composition
+- `up test run tests/*` to run composition tests in `tests/test-aks/`
+- `up test run tests/* --e2e` to run end-to-end tests in `tests/e2etest-aks/`
 
 ## Next steps
 
