@@ -6,7 +6,7 @@ metadata:
 spec:
   parameters:
     id: configuration-azure-aks-zones
-    region: westus
+    region: westus3
     version: "1.35"
     managementPolicies: ["*"]
     nodes:
