@@ -1,5 +1,7 @@
 // Package main generates the E2ETest for an AKS cluster in a Network of its own: apply both, wait for Ready, delete
-// everything. The ProviderConfig authenticates by workload identity federation; the output holds no secret.
+// everything. The default activation policy is narrowed to the Network's types, so the AKS becomes Ready only if the
+// package activates every managed resource type it composes itself. The ProviderConfig authenticates by workload identity
+// federation; the output holds no secret.
 package main
 
 import (
@@ -35,6 +37,7 @@ func main() {
 }
 
 func e2eTest() metav1alpha1.E2ETest {
+	initResources := []metav1alpha1.E2ETestSpecInitResourcesItem{networkActivationPolicy()}
 	manifests := []metav1alpha1.E2ETestSpecManifestsItem{toMap(aks()), toMap(network())}
 	extraResources := []metav1alpha1.E2ETestSpecExtraResourcesItem{toMap(providerConfig())}
 	return metav1alpha1.E2ETest{
@@ -50,6 +53,7 @@ func e2eTest() metav1alpha1.E2ETest {
 				Version: ptr.To("2.5.0-up.2"),
 			},
 			DefaultConditions:     &[]string{"Ready"},
+			InitResources:         &initResources,
 			Manifests:             &manifests,
 			ExtraResources:        &extraResources,
 			SkipDelete:            ptr.To(false),
@@ -57,6 +61,21 @@ func e2eTest() metav1alpha1.E2ETest {
 			TimeoutSeconds:        ptr.To(3600),
 			CleanupTimeoutSeconds: ptr.To(600),
 		},
+	}
+}
+
+// networkActivationPolicy replaces the control plane's default policy, which activates every type, by one that activates
+// only what the Network composes: the release of configuration-azure-network this package depends on ships no policy.
+func networkActivationPolicy() map[string]any {
+	return map[string]any{
+		"apiVersion": "apiextensions.crossplane.io/v1alpha1",
+		"kind":       "ManagedResourceActivationPolicy",
+		"metadata":   map[string]any{"name": "default"},
+		"spec": map[string]any{"activate": []any{
+			"resourcegroups.azure.m.upbound.io",
+			"subnets.network.azure.m.upbound.io",
+			"virtualnetworks.network.azure.m.upbound.io",
+		}},
 	}
 }
 

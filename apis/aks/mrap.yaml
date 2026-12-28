@@ -1,0 +1,10 @@
+# The managed resource types the AKS composition creates. Crossplane accepts
+# this kind in a configuration package from v2.0.3 on.
+apiVersion: apiextensions.crossplane.io/v1alpha1
+kind: ManagedResourceActivationPolicy
+metadata:
+  name: configuration-azure-aks
+spec:
+  activate:
+  - kubernetesclusters.containerservice.azure.m.upbound.io
+  - objects.kubernetes.m.crossplane.io
